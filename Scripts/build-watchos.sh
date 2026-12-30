@@ -5,7 +5,7 @@ set -euo pipefail
 readonly repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repository_root"
 
-for scheme in ComposableOTel ComposableOTelExporters ComposableOTelTesting; do
+for scheme in ComposableOTel ComposableOTelExporters ComposableOTelTesting ComposableDiagnostics ComposableReplay ComposableDiagnosticsTCA; do
   xcodebuild \
     -quiet \
     -skipMacroValidation \

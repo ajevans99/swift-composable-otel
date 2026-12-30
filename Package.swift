@@ -5,11 +5,15 @@ import PackageDescription
 let package = Package(
   name: "swift-composable-otel",
   platforms: [
-    .iOS(.v17),
-    .macOS(.v14),
-    .watchOS(.v9),
+    .iOS(.v18),
+    .macOS(.v15),
+    .watchOS(.v11),
   ],
   products: [
+    .library(name: "ComposableDiagnostics", targets: ["ComposableDiagnostics"]),
+    .library(name: "ComposableReplay", targets: ["ComposableReplay"]),
+    .library(name: "ComposableDiagnosticsTCA", targets: ["ComposableDiagnosticsTCA"]),
+    .executable(name: "ComposableInspector", targets: ["ComposableInspector"]),
     .library(name: "ComposableOTel", targets: ["ComposableOTel"]),
     .library(name: "ComposableOTelExporters", targets: ["ComposableOTelExporters"]),
     .library(name: "ComposableOTelTesting", targets: ["ComposableOTelTesting"]),
@@ -42,6 +46,46 @@ let package = Package(
     ),
   ],
   targets: [
+    .target(name: "ComposableDiagnostics"),
+    .target(name: "ComposableReplay", dependencies: ["ComposableDiagnostics"]),
+    .target(
+      name: "ComposableDiagnosticsTCA",
+      dependencies: [
+        "ComposableDiagnostics",
+        "ComposableReplay",
+        .product(
+          name: "ComposableArchitecture",
+          package: "swift-composable-architecture",
+          condition: .when(platforms: [.iOS, .macOS, .watchOS])
+        ),
+      ]
+    ),
+    .executableTarget(
+      name: "ComposableInspector",
+      dependencies: ["ComposableDiagnostics", "ComposableReplay"]
+    ),
+    .testTarget(name: "ComposableDiagnosticsTests", dependencies: ["ComposableDiagnostics"]),
+    .testTarget(
+      name: "ComposableReplayTests",
+      dependencies: ["ComposableReplay", "ComposableDiagnostics"]
+    ),
+    .testTarget(
+      name: "ComposableDiagnosticsTCATests",
+      dependencies: [
+        "ComposableDiagnosticsTCA",
+        "ComposableDiagnostics",
+        "ComposableReplay",
+        .product(
+          name: "ComposableArchitecture",
+          package: "swift-composable-architecture",
+          condition: .when(platforms: [.iOS, .macOS])
+        ),
+      ]
+    ),
+    .testTarget(
+      name: "ComposableInspectorTests",
+      dependencies: ["ComposableInspector", "ComposableDiagnostics", "ComposableReplay"]
+    ),
     .target(
       name: "ComposableOTel",
       dependencies: [

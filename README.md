@@ -1,5 +1,13 @@
 # swift-composable-otel
 
+## Experimental Composable Diagnostics
+
+This development branch introduces a local TCA runtime journal, typed offline replay,
+macOS inspector, and debug simulator checkpoint restore. See the [developer toolkit guide](DIAGNOSTICS.md)
+and [runnable synthetic demo](Examples/DiagnosticsDemo/README.md). The original production-safe
+OpenTelemetry products remain available; the new diagnostics journal never uploads data by itself.
+
+
 Privacy-safe, bounded OpenTelemetry instrumentation for
 [The Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture).
 
@@ -753,9 +761,9 @@ as bootstrap. They do not replace process globals.
 
 | Component | Supported posture |
 | --- | --- |
-| iOS | 17.0+; generic device build required in CI |
-| macOS | 14.0+; package build and tests required in CI |
-| watchOS | 9.0+; all library products compile in CI; contract/runtime APIs are supported |
+| iOS | 18.0+; generic device build required in CI |
+| macOS | 15.0+; package build and tests required in CI |
+| watchOS | 11.0+; all library products compile in CI; contract/runtime APIs are supported |
 | Swift | Swift tools 6.0 manifest; Xcode 16.3+ with Swift 6.x |
 | Composable Architecture | `>= 1.25.0, < 2.0.0` |
 | swift-dependencies | `>= 1.5.1, < 2.0.0` |

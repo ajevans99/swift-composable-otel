@@ -209,7 +209,7 @@ for requiredPrivacyClaim in [
   "deterministically aggregate to",
   "`TelemetryContractCatalog`",
   "Swift `package` implementation detail",
-  "watchOS | 9.0+",
+  "watchOS | 11.0+",
   "best-effort",
   "short-lived",
   "`TelemetryRuntime`",
@@ -346,11 +346,11 @@ if let packageVersion, !changelog.contains("## \(packageVersion)\n") {
 }
 
 let manifest = read("Package.swift")
-if !manifest.contains(".iOS(.v17)") || !manifest.contains(".macOS(.v14)")
-  || !manifest.contains(".watchOS(.v9)")
+if !manifest.contains(".iOS(.v18)") || !manifest.contains(".macOS(.v15)")
+  || !manifest.contains(".watchOS(.v11)")
 {
   failures.append(
-    "Package.swift must retain the documented iOS 17, macOS 14, and watchOS 9 minimums"
+    "Package.swift must match the documented iOS 18, macOS 15, and watchOS 11 minimums"
   )
 }
 if !manifest.contains("open-telemetry/opentelemetry-swift.git")

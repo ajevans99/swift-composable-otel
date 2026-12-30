@@ -12,7 +12,7 @@ Package CI checks the reusable evidence that can be produced without a consumer 
 - release performance, memory, batching, queue, and tail-retention budgets; and
 - all three DocC catalogs.
 
-watchOS 9 is supported. Every public product, including selective TCA reducer instrumentation, must
+watchOS 11 is supported. Every public library product, including selective TCA reducer instrumentation, must
 compile for a generic watchOS device in the latest-dependency lane.
 
 A consumer pilot, privacy review, battery and network measurements, ingestion-gateway operation,

@@ -773,6 +773,7 @@ private enum ReleaseBenchmarks {
     }
 
     var ratios: [Double] = []
+    var measurements: [(numerator: UInt64, denominator: UInt64)] = []
     for sample in 0..<5 {
       let numeratorNanoseconds: UInt64
       let denominatorNanoseconds: UInt64
@@ -783,8 +784,18 @@ private enum ReleaseBenchmarks {
         denominatorNanoseconds = await measure(denominator)
         numeratorNanoseconds = await measure(numerator)
       }
+      measurements.append((numeratorNanoseconds, denominatorNanoseconds))
       ratios.append(
         Double(numeratorNanoseconds) / Double(max(1, denominatorNanoseconds))
+      )
+    }
+    // Report raw paired measurements even when the unchanged budget fails.
+    // Printing is outside all timed intervals.
+    for (sample, measurement) in measurements.enumerated() {
+      print(
+        "ratio pair \(sample + 1): sampled \(measurement.numerator) ns, "
+          + "unsampled \(measurement.denominator) ns, "
+          + String(format: "ratio %.3f", ratios[sample])
       )
     }
     ratios.sort()

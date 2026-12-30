@@ -7,18 +7,18 @@ This document defines the supported platform, toolchain, and dependency posture 
 
 | Platform | Minimum | Status | Required verification |
 | --- | --- | --- | --- |
-| iOS | 17.0 | Supported | All products compile for a generic device and the package tests on the current hosted simulator. |
-| macOS | 14.0 | Supported | Minimum and latest dependency endpoint builds and tests pass in CI. |
-| watchOS | 9.0 | Supported | All products compile for a generic device and platform-relevant contract/runtime tests run on the host. |
+| iOS | 18.0 | Supported | All library products compile for a generic device and the package tests on the current hosted simulator. |
+| macOS | 15.0 | Supported | Minimum and latest dependency endpoint builds and tests pass in CI. |
+| watchOS | 11.0 | Supported | All library products compile for a generic device and platform-relevant contract/runtime tests run on the host. |
 
 The package does not currently make a Linux, tvOS, or visionOS support commitment.
 
 watchOS support covers typed contracts, the telemetry client, selective and ordinary TCA reducer/effect
 instrumentation, production exporters/runtime, and testing helpers. The manifest links
-`ComposableArchitecture` for watchOS and the latest-dependency gate builds every public product for a
+`ComposableArchitecture` for watchOS and the latest-dependency gate builds every public library product for a
 generic watchOS device.
 
-The latest-dependency CI lane builds every public product for a generic watchOS device. The same lane
+The latest-dependency CI lane builds every public library product for a generic watchOS device. The same lane
 runs platform-relevant typed-contract, bounded-queue, privacy, disabled-state, and deletion tests on
 the host because SwiftPM package tests are not executable in a standalone watchOS process.
 
@@ -63,7 +63,7 @@ The two lanes are supported endpoints rather than an unsupported four-way cross-
 | Xcode 16.3 | Required macOS build/test. Its hosted image lacks the Xcode 16.3 iOS 18.4 platform. | Not claimed; newer resolved packages may require a newer compiler. |
 | Current Xcode | Not claimed; the local Swift 6.4 probe fails TCA 1.25's `PresentsMacro.swift:225` because SwiftSyntax 600's `GenericArgumentSyntax` has no member `Argument`. | Required macOS build/test, generic iOS builds, and current iOS simulator tests. |
 
-Package deployment targets remain iOS 17, macOS 14, and watchOS 9 even when hosted runners no longer
+Package deployment floors are iOS 18, macOS 15, and watchOS 11 for the checked Swift Synchronization mutex used by the new diagnostics journal, even when hosted runners no longer
 offer those exact simulator/runtime versions. Generic builds compile against the declared deployment
 floors; runtime tests execute on the hosted SDKs actually listed by CI.
 

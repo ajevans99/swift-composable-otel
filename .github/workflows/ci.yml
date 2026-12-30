@@ -82,7 +82,7 @@ jobs:
       - name: Build all products for iOS
         if: matrix.ios
         run: |
-          for scheme in ComposableOTel ComposableOTelExporters ComposableOTelTesting; do
+          for scheme in ComposableOTel ComposableOTelExporters ComposableOTelTesting ComposableDiagnostics ComposableReplay ComposableDiagnosticsTCA; do
             xcodebuild \
               -quiet \
               -skipMacroValidation \
@@ -96,6 +96,21 @@ jobs:
       - name: Test on current iOS simulator
         if: matrix.ios
         run: bash Scripts/test-ios.sh
+
+      - name: Verify diagnostics demo simulator restore
+        if: matrix.ios
+        timeout-minutes: 10
+        env:
+          DIAGNOSTICS_SMOKE_OUTPUT: ${{ runner.temp }}/diagnostics-demo-proof
+        run: bash Scripts/test-diagnostics-demo.sh
+
+      - name: Upload diagnostics demo proof
+        if: matrix.ios && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-demo-proof
+          path: ${{ runner.temp }}/diagnostics-demo-proof
+          if-no-files-found: warn
 
       - name: Build all products for watchOS
         if: matrix.ios

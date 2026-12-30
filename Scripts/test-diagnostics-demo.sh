@@ -19,12 +19,21 @@ for runtime in sorted(devices, reverse=True):
 raise SystemExit("No available iPhone simulator")
 ')"
 
-xcodebuild -quiet -skipMacroValidation \
+# Xcode can offer arm64 and x86_64 destinations for the same simulator UUID.
+# Keep the standalone app and all SwiftPM dependencies on the native simulator
+# architecture and SDK, rather than letting Xcode select a mixed target.
+architecture="$(uname -m)"
+case "$architecture" in
+  arm64|x86_64) ;;
+  *) echo "Unsupported simulator host architecture: $architecture" >&2; exit 1 ;;
+esac
+
+xcodebuild -quiet -skipMacroValidation -sdk iphonesimulator \
   -project Examples/DiagnosticsDemo/DiagnosticsDemo.xcodeproj \
   -scheme DiagnosticsDemo \
-  -destination "platform=iOS Simulator,id=$device" \
+  -destination "platform=iOS Simulator,id=$device,arch=$architecture" \
   -derivedDataPath "$derived" \
-  -configuration Debug CODE_SIGNING_ALLOWED=NO build
+  -configuration Debug ARCHS="$architecture" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
 
 app="$derived/Build/Products/Debug-iphonesimulator/DiagnosticsDemo.app"
 test -d "$app"
@@ -32,11 +41,14 @@ test -d "$app"
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-xcrun simctl launch --terminate-running-process "$device" "$bundle" -DiagnosticsDemoSmoke
 container="$(xcrun simctl get_app_container "$device" "$bundle" data)"
 test -d "$container"
 documents="$container/Documents"
 source_archive="$documents/diagnostics-smoke.json"
+# Repeated smoke runs must not accept a previous synthetic archive.
+xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
+rm -f "$source_archive"
+xcrun simctl launch --terminate-running-process "$device" "$bundle" -DiagnosticsDemoSmoke
 
 # The actual debug app writes this session only after verifying the synthetic
 # race through the real Store. No fixture or screenshot is fabricated.

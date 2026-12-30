@@ -82,10 +82,12 @@ checkpoint = next(e for e in events if e["kind"] == "checkpoint" and e["storeID"
 snapshot = checkpoint["payloads"]["state"]
 assert snapshot["privacy"] == "sensitive"
 initial_state = json.loads(base64.b64decode(snapshot["data"]))
-assert initial_state["count"] == 0
+assert initial_state == {"count": 0, "query": "", "resultQuery": "", "results": [], "pending": 0}
 final_state = next(e["payloads"]["after"] for e in reversed(events)
                    if e["kind"] == "stateTransition" and e["storeID"] == marker["storeID"])
-assert json.loads(base64.b64decode(final_state["data"]))["count"] == 2
+assert json.loads(base64.b64decode(final_state["data"])) == {
+    "count": 2, "query": "B", "resultQuery": "A", "results": ["A — item 1", "A — item 2"], "pending": 0,
+}
 command_id = str(uuid.uuid4()).upper()
 command = {"version": marker["version"], "id": command_id, "nonce": marker["nonce"],
            "storeID": marker["storeID"], "kind": "restore", "snapshot": snapshot}

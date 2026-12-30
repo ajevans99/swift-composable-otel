@@ -819,7 +819,7 @@ struct TelemetryRuntimeTests {
       #expect(await forbiddenTransport.requestCount == 1)
     }
 
-    @Test("worst-case bounded span batch fits conservative gateway limits")
+    @Test("worst-case bounded span batch fits conservative gateway limits", .timeLimit(.minutes(1)))
     func worstCaseEncodedBatch() async throws {
       let maximumIdentifier = String(repeating: "a", count: 48)
       let schema = try TelemetrySchema(
@@ -850,7 +850,8 @@ struct TelemetryRuntimeTests {
       let transport = ScriptedTransport([.status(202)])
       let runtime = try makeRuntime(
         configuration: configuration,
-        transport: transport.transport
+        transport: transport.transport,
+        dependencies: successPathRuntimeDependencies()
       )
       let attributes: [String: AttributeValue] = [
         TCAAttributes.featureName: .string(maximumIdentifier),
@@ -1456,7 +1457,10 @@ struct TelemetryRuntimeTests {
       #expect(first.operation == .shutdown)
     }
 
-    @Test("observer failures do not affect sanitized OTLP export or lifecycle")
+    @Test(
+      "observer failures do not affect sanitized OTLP export or lifecycle",
+      .timeLimit(.minutes(1))
+    )
     func observerFailureIsolation() async throws {
       let spanExporter = ObserverSpanExporter(result: .failure)
       let logExporter = ObserverLogRecordExporter(result: .failure)
@@ -1472,7 +1476,8 @@ struct TelemetryRuntimeTests {
       )
       let runtime = try makeRuntime(
         configuration: configuration,
-        transport: transport.transport
+        transport: transport.transport,
+        dependencies: successPathRuntimeDependencies()
       )
       let privateRoute = try #require(RouteID(validating: "private-route"))
 
@@ -1820,6 +1825,35 @@ private func runtimeConfiguration(
     traces: .init(scheduledDelay: .milliseconds(10)),
     logs: .init(scheduledDelay: .milliseconds(10)),
     metricExportInterval: .seconds(3_600)
+  )
+}
+
+/// Success-path tests assert export behavior, not how quickly an instrumented
+/// CI host can encode a payload. Freeze their semantic clock while permitting
+/// the delivery engine's short polling sleeps to yield. All longer (deadline,
+/// retry or scheduled batch) sleeps remain suspended until cancellation or a
+/// real watchdog. Dedicated timeout/retry tests use their original clocks.
+private func successPathRuntimeDependencies() -> TelemetryRuntimeDependencies {
+  let wallClock = ContinuousClock()
+  let watchdog = wallClock.now.advanced(by: .seconds(30))
+  let referenceDate = Date(timeIntervalSince1970: 1_000)
+  return .init(
+    clock: .init(
+      now: { referenceDate },
+      sleep: { duration in
+        let now = wallClock.now
+        guard now < watchdog else { throw RuntimeTestError.eventuallyTimedOut }
+        if duration <= .milliseconds(10) {
+          try await wallClock.sleep(until: min(now.advanced(by: duration), watchdog))
+        } else {
+          try await wallClock.sleep(until: watchdog)
+        }
+        guard wallClock.now < watchdog else { throw RuntimeTestError.eventuallyTimedOut }
+      },
+      randomUnit: { 0.5 }
+    ),
+    fileSystem: .live,
+    makeID: UUID.init
   )
 }
 

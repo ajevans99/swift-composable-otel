@@ -40,6 +40,33 @@ struct DemoFeature {
     var results: [String] = []
     var pending = 0
 
+    // A debug archive's public state schema should not expose the
+    // observation macro's synthesized backing fields or registrar.
+    private enum CodingKeys: String, CodingKey {
+      case count, query, resultQuery, results, pending
+    }
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+      self.init()
+      let values = try decoder.container(keyedBy: CodingKeys.self)
+      count = try values.decode(Int.self, forKey: .count)
+      query = try values.decode(String.self, forKey: .query)
+      resultQuery = try values.decode(String.self, forKey: .resultQuery)
+      results = try values.decode([String].self, forKey: .results)
+      pending = try values.decode(Int.self, forKey: .pending)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+      var values = encoder.container(keyedBy: CodingKeys.self)
+      try values.encode(count, forKey: .count)
+      try values.encode(query, forKey: .query)
+      try values.encode(resultQuery, forKey: .resultQuery)
+      try values.encode(results, forKey: .results)
+      try values.encode(pending, forKey: .pending)
+    }
+
     var isStale: Bool {
       !query.isEmpty && !resultQuery.isEmpty && resultQuery != query
     }

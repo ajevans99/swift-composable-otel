@@ -20,20 +20,21 @@ raise SystemExit("No available iPhone simulator")
 ')"
 
 # Xcode can offer arm64 and x86_64 destinations for the same simulator UUID.
-# Keep the standalone app and all SwiftPM dependencies on the native simulator
-# architecture and SDK, rather than letting Xcode select a mixed target.
+# Select the native simulator destination explicitly, but do not override
+# SDKROOT or ARCHS for the entire build. Swift package macro executables
+# run on macOS, not inside the simulator, and must retain their host SDK.
 architecture="$(uname -m)"
 case "$architecture" in
   arm64|x86_64) ;;
   *) echo "Unsupported simulator host architecture: $architecture" >&2; exit 1 ;;
 esac
 
-xcodebuild -quiet -skipMacroValidation -sdk iphonesimulator \
+xcodebuild -skipMacroValidation \
   -project Examples/DiagnosticsDemo/DiagnosticsDemo.xcodeproj \
   -scheme DiagnosticsDemo \
   -destination "platform=iOS Simulator,id=$device,arch=$architecture" \
   -derivedDataPath "$derived" \
-  -configuration Debug ARCHS="$architecture" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+  -configuration Debug CODE_SIGNING_ALLOWED=NO build
 
 app="$derived/Build/Products/Debug-iphonesimulator/DiagnosticsDemo.app"
 test -d "$app"

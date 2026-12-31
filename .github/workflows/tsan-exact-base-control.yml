@@ -1,0 +1,71 @@
+name: TSan exact-base control (temporary)
+on:
+  push:
+    branches: [juno/tsan-control-20261231]
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare unchanged concurrent promotion test
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/tsan-control"
+          mkdir -p "$root"
+          xcodebuild -version | tee "$root/toolchain.txt"
+          xcrun swift --version | tee -a "$root/toolchain.txt"
+          git worktree add --detach "$root/base" c637136de63ac25fa70b04288e9da3fbebbf934a
+          git worktree add --detach "$root/draft" dca000620b707118061791eaa600ca084ca202f8
+          for label in base draft; do
+            (cd "$root/$label" && git rev-parse HEAD && bash Scripts/resolve-dependencies.sh latest)
+            cp "$root/$label/Package.resolved" "$root/$label.resolved.json"
+          done
+          python3 - "$root" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          expected = {"swift-collections":"1.7.8","swift-nio":"2.106.1","swift-algorithms":"1.2.1","swift-clocks":"1.1.2","opentelemetry-swift-core":"2.6.1","swift-certificates":"1.23.1","swift-async-algorithms":"1.1.7","swift-nio-http2":"1.47.0","swift-system":"1.9.1","swift-http-types":"1.9.0","swift-protobuf":"1.44.0","swift-sharing":"2.8.2","swift-dependencies":"1.17.2","swift-http-structured-headers":"1.7.1","grpc-swift":"1.27.6","swift-nio-ssl":"2.39.1","opentracing-objc":"0.5.2","opentelemetry-swift":"2.6.0","swift-atomics":"1.3.1","swift-case-paths":"1.11.1","swift-identified-collections":"1.1.1","swift-log":"1.18.0","thrift-swift":"1.1.2","swift-service-lifecycle":"2.13.0","xctest-dynamic-overlay":"1.13.1","swift-perception":"2.0.12","swift-composable-architecture":"1.27.1","swift-concurrency-extras":"1.4.3","swift-distributed-tracing":"1.8.0","swift-numerics":"1.1.1","swift-nio-extras":"1.35.6","swift-custom-dump":"1.7.3","swift-nio-transport-services":"1.28.1","combine-schedulers":"1.2.2","swift-asn1":"1.8.1","swift-navigation":"2.11.2","swift-crypto":"5.4.0","swift-metrics":"2.13.1","swift-syntax":"604.0.0"}
+          def lock(label):
+              raw = json.loads((root / label / "Package.resolved").read_text())
+              pins = {p["identity"].lower(): p["state"] for p in raw["pins"]}
+              versions = {k: v.get("version") for k, v in pins.items()}
+              if versions != expected:
+                  raise SystemExit(f"{label} does not match failing-run versions: {versions}")
+              return pins
+          if lock("base") != lock("draft"):
+              raise SystemExit("Base and draft resolved different revisions")
+          print(f"Verified identical {len(expected)} dependency versions and revisions across both trees")
+          PY
+          printf 'tree\trepetition\texit\ttsan_warnings\tselected\n' > "$root/results.tsv"
+          failed=0
+          for label in base draft; do
+            for repetition in 1 2 3; do
+              log="$root/$label-$repetition.log"
+              if (cd "$root/$label" && xcrun swift test --sanitize=thread --filter 'TailSamplingTests.*concurrentPromotion') > "$log" 2>&1; then status=0; else status=$?; fi
+              cat "$log"
+              warnings="$(grep -c 'WARNING: ThreadSanitizer:' "$log" || true)"
+              selected=no
+              if grep -Eq 'Test "concurrent explicit promotions export each trace once" started' "$log"; then selected=yes; fi
+              printf '%s\t%s\t%s\t%s\t%s\n' "$label" "$repetition" "$status" "$warnings" "$selected" | tee -a "$root/results.tsv"
+              if [[ "$selected" != yes || "$status" -ne 0 || "$warnings" -ne 0 ]]; then failed=1; fi
+            done
+          done
+          cat "$root/results.tsv"
+          exit "$failed"
+      - name: Upload observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-base-tsan-control
+          path: |
+            ${{ runner.temp }}/tsan-control/*.log
+            ${{ runner.temp }}/tsan-control/*.json
+            ${{ runner.temp }}/tsan-control/*.tsv
+            ${{ runner.temp }}/tsan-control/toolchain.txt
+          if-no-files-found: warn
